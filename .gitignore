@@ -70,3 +70,6 @@ venv/
 
 # OS
 .DS_Store
+
+# Personal local notes
+references.md
