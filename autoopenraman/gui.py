@@ -1221,11 +1221,12 @@ class AcquisitionWorker(QThread):
             print(events)
 
             for _, event in enumerate(events):
-                future = acq.acquire(event)
-
                 if self.shutter and (event["axes"]["avg_index"] == 0):
-                    # open shutter before first image series
+                    # Open shutter before submitting the first frame of each average.
+                    # Acquiring first would expose a closed-shutter spectrum.
                     self._set_shutter_open_safe(is_open=True)
+
+                future = acq.acquire(event)
 
                 print(f"Acquiring image {event['axes']['avg_index'] + 1}/{self.n_averages}")
                 result = future.await_image_saved(None, return_image=True, return_metadata=True)

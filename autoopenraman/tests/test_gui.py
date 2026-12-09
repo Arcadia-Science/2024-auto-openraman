@@ -388,6 +388,74 @@ def test_acq_worker_with_shutter(app, real_pycromanager):
         assert n_csvs == 1
 
 
+def test_shutter_opens_before_acquire(app, monkeypatch, tmp_path):
+    """Regression: shutter must open before the first acquire of each average."""
+    call_order: list[str] = []
+
+    class FakeFuture:
+        def await_image_saved(self, *_args, **_kwargs):
+            image = np.ones((8, 16), dtype=np.float64)
+            metadata = {"PositionName": "P1", "Axes": {"time": 0}}
+            return image, metadata
+
+    class FakeAcquisition:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def acquire(self, _event):
+            call_order.append("acquire")
+            return FakeFuture()
+
+    class FakeCore:
+        def __init__(self):
+            self._open = False
+
+        def set_shutter_device(self, _name):
+            return None
+
+        def set_auto_shutter(self, _enabled):
+            return None
+
+        def get_shutter_open(self):
+            return self._open
+
+        def set_shutter_open(self, is_open):
+            call_order.append("shutter_open" if is_open else "shutter_close")
+            self._open = is_open
+
+    monkeypatch.setattr("autoopenraman.gui.Core", FakeCore)
+    monkeypatch.setattr("autoopenraman.gui.Acquisition", FakeAcquisition)
+    monkeypatch.setattr(
+        "autoopenraman.gui.multi_d_acquisition_events",
+        lambda **_kwargs: [{"axes": {"time": 0}}],
+    )
+
+    worker = AcquisitionWorker(
+        n_averages=2,
+        exp_path=tmp_path,
+        position_file=None,
+        shutter=True,
+        randomize_stage_positions=False,
+    )
+    # Constructor closes an already-closed shutter and should not record a call.
+    assert call_order == []
+
+    worker.run_acquisition()
+
+    assert call_order == [
+        "shutter_open",
+        "acquire",
+        "acquire",
+        "shutter_close",
+    ]
+
+
 def test_acq_worker_with_timelapse(app, real_pycromanager):
     """Test acquisition worker with timelapse."""
     # Create a temporary directory for the experiment

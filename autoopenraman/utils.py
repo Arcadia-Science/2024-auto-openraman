@@ -78,6 +78,55 @@ def write_spectrum(
                 writer.writerow([pixel, intensity])
 
 
+def _device_name(device: dict) -> str | None:
+    """Return a Micro-Manager device name from a property-map entry."""
+    device_field = device.get("Device")
+    if isinstance(device_field, dict):
+        name = device_field.get("scalar")
+        if isinstance(name, str) and name.strip():
+            return name
+    return None
+
+
+def _xy_coordinates_for_position(position: dict) -> list[float]:
+    """Return the X/Y coordinates for one stage-position entry.
+
+    Uses ``DefaultXYStage`` when it names a device. Otherwise uses the first
+    device whose ``Position_um`` array has at least two values (X and Y).
+    Single-axis devices such as a Z focus drive are ignored.
+    """
+    device_positions = position["DevicePositions"]["array"]
+    default_xy = None
+    default_field = position.get("DefaultXYStage")
+    if isinstance(default_field, dict):
+        name = default_field.get("scalar")
+        if isinstance(name, str) and name.strip():
+            default_xy = name
+
+    fallback: list[float] | None = None
+    for device in device_positions:
+        coords = device["Position_um"]["array"]
+        if default_xy is not None and _device_name(device) == default_xy:
+            if len(coords) < 2:
+                raise ValueError(
+                    f"Default XY stage {default_xy!r} does not have X and Y coordinates"
+                )
+            return [float(coords[0]), float(coords[1])]
+        if fallback is None and len(coords) >= 2:
+            fallback = [float(coords[0]), float(coords[1])]
+
+    if fallback is not None and default_xy is None:
+        return fallback
+
+    label = "<unlabeled>"
+    label_field = position.get("Label")
+    if isinstance(label_field, dict) and label_field.get("scalar"):
+        label = str(label_field["scalar"])
+    if default_xy is not None:
+        raise ValueError(f"Default XY stage {default_xy!r} not found for position {label!r}")
+    raise ValueError(f"No XY stage coordinates found for position {label!r}")
+
+
 def extract_stage_positions(
     file_path: Path, randomize_position_order: bool = False
 ) -> tuple[np.ndarray, list[str]]:
@@ -98,6 +147,7 @@ def extract_stage_positions(
 
     Raises:
         FileNotFoundError: If the stage position file is not found
+        ValueError: If a position has no XY coordinates
     """
 
     print(f"Extracting stage positions from: {file_path}")
@@ -108,17 +158,14 @@ def extract_stage_positions(
     # Extract the list of stage positions
     stage_positions = data["map"]["StagePositions"]["array"]
 
-    # Extract (X, Y) coordinates and labels
+    # One XY coordinate and one label per stage position. Position lists often
+    # also store a Z (focus) device; those must not be treated as extra XY sites.
     coordinates = []
     labels = []
 
     for position in stage_positions:
-        # Get the position array from DevicePositions
-        device_positions = position["DevicePositions"]["array"]
-        for device in device_positions:
-            xy_position = device["Position_um"]["array"]
-            coordinates.append(xy_position)
-            labels.append(position["Label"]["scalar"])
+        coordinates.append(_xy_coordinates_for_position(position))
+        labels.append(position["Label"]["scalar"])
 
     # Convert coordinates to a numpy array of shape (N, 2) and labels to a numpy array
     coordinates_array = np.array(coordinates)
