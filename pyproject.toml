@@ -41,7 +41,7 @@ dependencies = [
     "arcadia-pycolor==0.6.2",
     "ramanspy==0.2.10",
     "beautifulsoup4==4.13.4",
-    "ipykernel==6.29.5",
+    "ipykernel==7.3.0",
     "jupyter==1.1.1",
 ]
 
