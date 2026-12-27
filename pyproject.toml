@@ -62,7 +62,7 @@ docs = [
     "sphinx-autoapi==3.1.2",
     "sphinx-tabs==3.4.5",
     "nbsphinx==0.9.5",
-    "jupyterlab==4.5.10",
+    "jupyterlab>=4.5.10",
     "matplotlib==3.9.2",
 ]
 
@@ -70,7 +70,7 @@ docs = [
 dev = [
     "pre-commit==3.5.0",
     "pyright>=1.1.367",
-    "pytest==8.2.1",
+    "pytest>=8.2.1",
     "ruff==0.4.4",
 ]
 
