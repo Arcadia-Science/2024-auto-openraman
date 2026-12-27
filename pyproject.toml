@@ -68,7 +68,7 @@ docs = [
 
 [dependency-groups]
 dev = [
-    "pre-commit==3.5.0",
+    "pre-commit==4.6.2",
     "pyright>=1.1.367",
     "pytest>=8.2.1",
     "ruff==0.4.4",
